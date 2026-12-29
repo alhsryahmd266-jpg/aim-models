@@ -71,6 +71,9 @@ for attempt in 1 2; do
   xy=$(tap "$OUT/anr-$attempt.xml" 'Wait|انتظار|Подождать|等待')
   if [ -n "${xy:-}" ]; then note "dismissed an ANR dialog at $xy"; adb shell input tap $xy; sleep 2; else break; fi
 done
+# The floating panel and the boxes are drawn over other apps, which needs this special permission. -g does not grant it.
+adb shell appops set com.aimbuddy.ar2black31 SYSTEM_ALERT_WINDOW allow 2>&1 | tee -a "$OUT/timeline.txt"
+note "overlay permission: $(adb shell appops get com.aimbuddy.ar2black31 SYSTEM_ALERT_WINDOW 2>&1 | tr -d '\r')"
 adb shell am start -n com.aimbuddy.ar2black31/com.aimbuddy.MainActivity >/dev/null 2>&1 || true
 sleep 8
 shot 01d-home; dump 01d-home
