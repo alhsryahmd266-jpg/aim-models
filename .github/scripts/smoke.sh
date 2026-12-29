@@ -44,6 +44,8 @@ sleep 3
 adb wait-for-device
 note "adb id: $(adb shell id 2>&1 | tr -d '\r')"
 note "su -c id: $(adb shell 'su -c id' 2>&1 | tr -d '\r' | head -2 | tr '\n' '|')"
+note "su 0 sh -c id: $(adb shell 'su 0 sh -c id' 2>&1 | tr -d '\r' | head -2 | tr '\n' '|')"
+sleep 5
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb logcat -c || true
 note "apk=$APK_URL"
@@ -72,10 +74,22 @@ fi
 # The floating button: start the assist, accept the capture consent, then tap the button and look at what it does.
 note "--- panel test"
 # The emulator's own launcher can hang (software GPU): dismiss any "isn't responding" dialog before touching the app.
-for attempt in 1 2; do
+for attempt in 1 2 3 4 5; do
   dump anr-$attempt
-  xy=$(tap "$OUT/anr-$attempt.xml" 'Wait|انتظار|Подождать|等待')
-  if [ -n "${xy:-}" ]; then note "dismissed an ANR dialog at $xy"; adb shell input tap $xy; sleep 2; else break; fi
+  if grep -q "isn't responding" "$OUT/anr-$attempt.xml" 2>/dev/null; then
+    xy=$(tap "$OUT/anr-$attempt.xml" 'Wait|انتظار|Подождать|等待')
+    [ -n "${xy:-}" ] || xy=$(tap "$OUT/anr-$attempt.xml" 'Close app|إغلاق|Закрыть|关闭')
+    if [ -n "${xy:-}" ]; then
+      note "dismissed an ANR dialog at $xy (attempt $attempt)"
+      adb shell input tap $xy; sleep 4
+      adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+      sleep 6
+    else
+      note "an ANR dialog with no button found (attempt $attempt)"; break
+    fi
+  else
+    note "no ANR dialog (attempt $attempt)"; break
+  fi
 done
 # The floating panel and the boxes are drawn over other apps, which needs this special permission. -g does not grant it.
 adb shell appops set com.aimbuddy.ar2black31 SYSTEM_ALERT_WINDOW allow 2>&1 | tee -a "$OUT/timeline.txt"
