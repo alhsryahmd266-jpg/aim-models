@@ -87,6 +87,11 @@ xy=$(tap "$OUT/05-consent.xml" 'Start now|بدء الآن|السماح|Allow|Н�
 if [ -n "${xy:-}" ]; then note "tap consent at $xy"; adb shell input tap $xy; else note "consent text not found"; adb shell input tap 842 1597; fi
 sleep 10
 shot 06-panel; dump 06-panel
+# The panel sits over whatever is on screen, so with AimBuddy in front it may be hidden on purpose: go to the home
+# screen and look again, which is the state a player is in when the game is open.
+adb shell input keyevent KEYCODE_HOME; sleep 6
+shot 09-home-with-panel; dump 09-home-with-panel
+note "panel over home: $(grep -o 'text=\"[^\"]*\"' "$OUT/09-home-with-panel.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-200)"
 note "panel nodes: $(grep -o 'text=\"[^\"]*\"' "$OUT/06-panel.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
 xy=$(tap "$OUT/06-panel.xml" 'AimBuddy|الهدف|هدف')
 if [ -n "${xy:-}" ]; then note "tap panel at $xy"; else note "panel text not found, tapping the right edge"; xy="1010 1170"; fi
