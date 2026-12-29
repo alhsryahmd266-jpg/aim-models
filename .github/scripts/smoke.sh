@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Install an AimBuddy APK on the emulator, launch it, screenshot the main screen and the settings/report dialog,
+# and keep the logcat. Written for bash: the emulator runner's default shell has no functions.
+set -u
+OUT=artifacts
+mkdir -p "$OUT"
+PKG=com.aimbuddy.ar2black31
+APK_URL="${APK_URL:?APK_URL is required}"
+note() { echo "$1" | tee -a "$OUT/timeline.txt"; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > "$OUT/$1.xml" 2>/dev/null; }
+tap() { python3 - "$1" "$2" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+path, words = sys.argv[1], sys.argv[2]
+try:
+    root = ET.parse(path).getroot()
+except Exception:
+    sys.exit(1)
+want = [w for w in words.split('|') if w]
+for node in root.iter('node'):
+    label = (node.get('text') or '') + ' ' + (node.get('content-desc') or '')
+    if any(w in label for w in want):
+        b = node.get('bounds') or ''
+        m = re.findall(r'\d+', b)
+        if len(m) == 4:
+            x = (int(m[0]) + int(m[2])) // 2
+            y = (int(m[1]) + int(m[3])) // 2
+            print(x, y)
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+
+adb wait-for-device
+for i in $(seq 1 90); do
+  b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+  [ "$b" = "1" ] && break
+  sleep 2
+done
+note "boot_completed=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb logcat -c || true
+note "apk=$APK_URL"
+curl -sSL -o "$OUT/app.apk" "$APK_URL" || note "download failed"
+ls -l "$OUT/app.apk" | tee -a "$OUT/timeline.txt"
+sha256sum "$OUT/app.apk" | tee -a "$OUT/timeline.txt"
+adb install -r -g "$OUT/app.apk" 2>&1 | tee "$OUT/install.txt"
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
+sleep 15
+shot 01-main
+dump 01-main
+note "pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r\n ')"
+note "resumed=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity')"
+# Settings, then the report, then save it, if the labels can be found.
+xy=$(tap "$OUT/01-main.xml" 'الإعدادات|Settings|Настройки|设置')
+if [ -n "${xy:-}" ]; then
+  note "tap settings at $xy"; adb shell input tap $xy; sleep 5; shot 02-settings; dump 02-settings
+  xy=$(tap "$OUT/02-settings.xml" 'التقرير|Report|Отчёт|报告')
+  if [ -n "${xy:-}" ]; then
+    note "tap report at $xy"; adb shell input tap $xy; sleep 5; shot 03-report; dump 03-report
+    xy=$(tap "$OUT/03-report.xml" 'حفظ التقرير|Save report|Сохранить отчёт|保存报告')
+    if [ -n "${xy:-}" ]; then
+      note "tap save at $xy"; adb shell input tap $xy; sleep 6; shot 04-after-save; dump 04-after-save
+    else
+      note "save button not found in the dump"
+    fi
+  else
+    note "report entry not found in the dump"
+  fi
+else
+  note "settings entry not found in the dump"
+fi
+note "reports dir: $(adb shell ls /sdcard/Android/data/$PKG/files/reports 2>&1 | tr '\n' ' ')"
+adb logcat -d > "$OUT/logcat-all.txt" 2>&1
+adb logcat -d 2>/dev/null | grep -iE 'FATAL|AndroidRuntime|VerifyError|am_crash' > "$OUT/fatal.txt" || true
+note "fatal=$(wc -l < "$OUT/fatal.txt")"
+note "still=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r\n ')"
