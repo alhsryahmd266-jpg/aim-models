@@ -51,6 +51,13 @@ shot 01-main
 dump 01-main
 note "pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r\n ')"
 note "resumed=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity')"
+# The app can open straight on the Models screen: look at the Installed tab, which is the list the bundled models
+# must appear in without any import.
+xy=$(tap "$OUT/01-main.xml" 'Installed|المثبتة|Установленные|已安装')
+if [ -n "${xy:-}" ]; then
+  note "tap Installed at $xy"; adb shell input tap $xy; sleep 4; shot 01c-installed; dump 01c-installed
+  note "installed tab text: $(grep -o 'text=\"[^\"]*\"' "$OUT/01c-installed.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
+fi
 # The first-run dialog ("Free and open source") covers the screen: dismiss it before looking for Settings.
 xy=$(tap "$OUT/01-main.xml" 'Got it|حسناً|تم|Понятно|知道了|Open GitHub')
 if [ -n "${xy:-}" ]; then
