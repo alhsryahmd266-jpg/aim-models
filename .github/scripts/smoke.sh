@@ -65,6 +65,17 @@ if [ -n "${xy:-}" ]; then
 fi
 # The floating button: start the assist, accept the capture consent, then tap the button and look at what it does.
 note "--- panel test"
+# The emulator's own launcher can hang (software GPU): dismiss any "isn't responding" dialog before touching the app.
+for attempt in 1 2; do
+  dump anr-$attempt
+  xy=$(tap "$OUT/anr-$attempt.xml" 'Wait|انتظار|Подождать|等待')
+  if [ -n "${xy:-}" ]; then note "dismissed an ANR dialog at $xy"; adb shell input tap $xy; sleep 2; else break; fi
+done
+adb shell am start -n com.aimbuddy.ar2black31/com.aimbuddy.MainActivity >/dev/null 2>&1 || true
+sleep 8
+shot 01d-home; dump 01d-home
+note "home nodes: $(grep -o 'text=\"[^\"]*\"' "$OUT/01d-home.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
+note "home descs: $(grep -o 'content-desc=\"[^\"]*\"' "$OUT/01d-home.xml" 2>/dev/null | sed 's/content-desc=//' | tr '\n' ' ' | cut -c1-300)"
 xy=$(tap "$OUT/01-main.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
 if [ -n "${xy:-}" ]; then note "tap start at $xy"; adb shell input tap $xy; else note "start not found, tapping the play button"; adb shell input tap 540 680; fi
 sleep 8
