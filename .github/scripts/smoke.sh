@@ -74,7 +74,14 @@ fi
 # The floating button: start the assist, accept the capture consent, then tap the button and look at what it does.
 note "--- panel test"
 # The emulator's own launcher can hang (software GPU): dismiss any "isn't responding" dialog before touching the app.
-for attempt in 1 2 3 4 5; do
+# The launcher ANRs on this emulator (software GPU) and its dialog swallows every tap. Kill the launcher rather than
+# tapping Wait: a dead launcher is replaced, a dialog in front of the app is not.
+adb shell am force-stop com.google.android.apps.nexuslauncher 2>/dev/null || true
+adb shell am force-stop com.android.launcher3 2>/dev/null || true
+sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 8
+for attempt in 1 2 3; do
   dump anr-$attempt
   if grep -q "isn't responding" "$OUT/anr-$attempt.xml" 2>/dev/null; then
     xy=$(tap "$OUT/anr-$attempt.xml" 'Wait|انتظار|Подождать|等待')
@@ -93,6 +100,22 @@ for attempt in 1 2 3 4 5; do
 done
 # The floating panel and the boxes are drawn over other apps, which needs this special permission. -g does not grant it.
 adb shell appops set com.aimbuddy.ar2black31 SYSTEM_ALERT_WINDOW allow 2>&1 | tee -a "$OUT/timeline.txt"
+# Shizuku is the touch route the app is built around, and adb can start it: it is the only way the assist runs here.
+note "--- shizuku"
+SZ_URL=$(curl -s https://api.github.com/repos/RikkaApps/Shizuku/releases/latest | python3 -c "import json,sys;d=json.load(sys.stdin);print([a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.apk')][0])" 2>/dev/null)
+note "shizuku url: $SZ_URL"
+if [ -n "${SZ_URL:-}" ]; then
+  curl -sSL -o "$OUT/shizuku.apk" "$SZ_URL" && ls -l "$OUT/shizuku.apk" | tee -a "$OUT/timeline.txt"
+  adb install -r "$OUT/shizuku.apk" 2>&1 | tee -a "$OUT/shizuku-install.txt"
+  adb shell am start -n moe.shizuku.privileged.api/.MainActivity >/dev/null 2>&1 || true
+  sleep 10
+  shot 03-shizuku; dump 03-shizuku
+  adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh 2>&1 | tee -a "$OUT/timeline.txt"
+  sleep 8
+  note "shizuku process: $(adb shell "ps -A | grep -i shizuku" 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-200)"
+  shot 03b-shizuku-started; dump 03b-shizuku-started
+  note "shizuku screen: $(grep -o 'text=\"[^\"]*\"' "$OUT/03b-shizuku-started.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
+fi
 note "overlay permission: $(adb shell appops get com.aimbuddy.ar2black31 SYSTEM_ALERT_WINDOW 2>&1 | tr -d '\r')"
 adb shell am start -n com.aimbuddy.ar2black31/com.aimbuddy.MainActivity >/dev/null 2>&1 || true
 sleep 8
@@ -120,7 +143,8 @@ if grep -q 'Not set up' "$OUT/05b-consent2.xml" 2>/dev/null; then
   if [ -n "${xy:-}" ]; then
     adb shell input tap $xy; sleep 5; shot 05c-touch; dump 05c-touch
     note "touch screen: $(grep -o 'text=\"[^\"]*\"' "$OUT/05c-touch.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
-    xy=$(tap "$OUT/05c-touch.xml" 'Root|روت|Суперпользователь|超级用户|Grant|السماح|Allow|Try|جرّب')
+    xy=$(tap "$OUT/05c-touch.xml" 'Shizuku|شيزوكو')
+    [ -n "${xy:-}" ] || xy=$(tap "$OUT/05c-touch.xml" 'Root|روت|Суперпользователь|超级用户|Grant|السماح|Allow|Try|جرّب')
     if [ -n "${xy:-}" ]; then
       note "tap root route at $xy"; adb shell input tap $xy; sleep 6; shot 05d-touch2; dump 05d-touch2
       note "after root: $(grep -o 'text=\"[^\"]*\"' "$OUT/05d-touch2.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
