@@ -108,9 +108,18 @@ if [ -n "${SZ_URL:-}" ]; then
   curl -sSL -o "$OUT/shizuku.apk" "$SZ_URL" && ls -l "$OUT/shizuku.apk" | tee -a "$OUT/timeline.txt"
   adb install -r "$OUT/shizuku.apk" 2>&1 | tee -a "$OUT/shizuku-install.txt"
   adb shell am start -n moe.shizuku.privileged.api/.MainActivity >/dev/null 2>&1 || true
-  sleep 10
+  sleep 15
   shot 03-shizuku; dump 03-shizuku
-  adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh 2>&1 | tee -a "$OUT/timeline.txt"
+  note "shizuku screen: $(grep -o 'text=\"[^\"]*\"' "$OUT/03-shizuku.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
+  # The app writes start.sh next to its own files on first launch; without it there is nothing to run.
+  adb shell ls -l /sdcard/Android/data/moe.shizuku.privileged.api/ 2>&1 | tee -a "$OUT/timeline.txt"
+  for START in /sdcard/Android/data/moe.shizuku.privileged.api/start.sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh; do
+    if adb shell test -f "$START" 2>/dev/null; then
+      note "starting shizuku from $START"
+      adb shell sh "$START" 2>&1 | tee -a "$OUT/timeline.txt"
+      break
+    fi
+  done
   sleep 8
   note "shizuku process: $(adb shell "ps -A | grep -i shizuku" 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-200)"
   shot 03b-shizuku-started; dump 03b-shizuku-started
@@ -126,7 +135,12 @@ note "home descs: $(grep -o 'content-desc=\"[^\"]*\"' "$OUT/01d-home.xml" 2>/dev
 adb shell input keyevent KEYCODE_BACK; sleep 4
 shot 01e-app-home; dump 01e-app-home
 note "app home nodes: $(grep -o 'text=\"[^\"]*\"' "$OUT/01e-app-home.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
-xy=$(tap "$OUT/01e-app-home.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+sleep 6
+dump 01f-app-front
+note "app front: $(grep -o 'content-desc=\"[^\"]*\"' "$OUT/01f-app-front.xml" 2>/dev/null | sed 's/content-desc=//' | tr '\n' ' ' | cut -c1-200)"
+xy=$(tap "$OUT/01f-app-front.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
+[ -n "${xy:-}" ] || xy=$(tap "$OUT/01e-app-home.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
 [ -n "${xy:-}" ] || xy=$(tap "$OUT/01-main.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
 if [ -n "${xy:-}" ]; then note "tap start at $xy"; adb shell input tap $xy; else note "start not found"; fi
 sleep 8
