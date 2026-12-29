@@ -196,6 +196,19 @@ adb shell dumpsys activity services com.aimbuddy.ar2black31 > "$OUT/services.txt
 note "assist service: $(grep -i -m3 'ServiceRecord\|isForeground\|Assist' "$OUT/services.txt" | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
 adb shell dumpsys window windows > "$OUT/windows.txt" 2>&1
 note "aimbuddy windows: $(grep -i 'aimbuddy' "$OUT/windows.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-600)"
+
+# The run must survive the app being closed. Removing the task is what a player does with the swipe, and the service is
+# meant to keep the assist, the overlay and the touch helper alive after it. Then a plain system kill of the process
+# shows whether a sticky service comes back on its own.
+adb shell input keyevent KEYCODE_APP_SWITCH > /dev/null 2>&1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
+sleep 3
+adb shell dumpsys activity services com.aimbuddy.ar2black31 > "$OUT/services-after-recents.txt" 2>&1
+note "assist service after recents: $(grep -i -m3 'ServiceRecord\|Assist' "$OUT/services-after-recents.txt" | tr -d '\r' | tr '\n' | tr '|' | cut -c1-300)"
+adb shell am kill com.aimbuddy.ar2black31 > /dev/null 2>&1
+sleep 6
+adb shell dumpsys activity services com.aimbuddy.ar2black31 > "$OUT/services-after-kill.txt" 2>&1
+note "assist service after kill: $(grep -i -m3 'ServiceRecord\|Assist' "$OUT/services-after-kill.txt" | tr -d '\r' | tr '\n' | tr '|' | cut -c1-300)"
 sleep 4
 shot 06-panel; dump 06-panel
 # The panel sits over whatever is on screen, so with AimBuddy in front it may be hidden on purpose: go to the home
