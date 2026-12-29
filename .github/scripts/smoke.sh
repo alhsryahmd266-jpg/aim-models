@@ -174,6 +174,20 @@ if grep -q 'Not set up' "$OUT/05b-consent2.xml" 2>/dev/null; then
   if [ -n "${xy:-}" ]; then note "tap start again at $xy"; adb shell input tap $xy; sleep 10; else note "start not found after touch setup"; fi
   shot 05f-started; dump 05f-started
   note "after start: $(grep -o 'text=\"[^\"]*\"' "$OUT/05f-started.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
+  # The capture consent shows up here, in the dump taken right after Start, not in 05-consent.
+  xy=$(tap "$OUT/05f-started.xml" 'Start now|بدء الآن|Начать сейчас|立即开始')
+  if [ -n "${xy:-}" ]; then
+    note "tap capture consent at $xy"; adb shell input tap $xy; sleep 10
+    shot 05g-consented; dump 05g-consented
+    note "after consent2: $(grep -o 'text=\"[^\"]*\"' "$OUT/05g-consented.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
+    note "assist service 2: $(adb shell dumpsys activity services com.aimbuddy.ar2black31 2>/dev/null | grep -m3 -i 'ServiceRecord\|Assist' | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
+    adb shell dumpsys window windows > "$OUT/windows-started.txt" 2>&1
+    note "aimbuddy windows started: $(grep -i 'aimbuddy' "$OUT/windows-started.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-800)"
+    adb shell ls -l /sdcard/Android/data/com.aimbuddy.ar2black31/files/ 2>&1 | tee -a "$OUT/timeline.txt"
+    adb shell ls -l /sdcard/Android/data/com.aimbuddy.ar2black31/files/reports/ 2>&1 | tee -a "$OUT/timeline.txt"
+  else
+    note "no capture consent after start"
+  fi
 fi
 note "after consent: $(grep -o 'text=\"[^\"]*\"' "$OUT/05b-consent2.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
 # The assist service and its overlay windows: the one record that says whether a floating button exists, whatever
