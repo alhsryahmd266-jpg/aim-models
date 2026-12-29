@@ -38,6 +38,12 @@ for i in $(seq 1 90); do
   sleep 2
 done
 note "boot_completed=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+# Root is the touch route the app can use without Shizuku, and on this emulator adbd can become root.
+adb root 2>&1 | tee -a "$OUT/timeline.txt"
+sleep 3
+adb wait-for-device
+note "adb id: $(adb shell id 2>&1 | tr -d '\r')"
+note "su -c id: $(adb shell 'su -c id' 2>&1 | tr -d '\r' | head -2 | tr '\n' '|')"
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb logcat -c || true
 note "apk=$APK_URL"
@@ -92,6 +98,31 @@ xy=$(tap "$OUT/05-consent.xml" 'Start now|بدء الآن|السماح|Allow|Н�
 if [ -n "${xy:-}" ]; then note "tap consent at $xy"; adb shell input tap $xy; else note "consent text not found"; fi
 sleep 8
 shot 05b-consent2; dump 05b-consent2
+# Touch access is what the assist starts through. Without it Start does nothing and no overlay is ever created,
+# which is exactly what the previous run showed. Open the row and try the root route.
+if grep -q 'Not set up' "$OUT/05b-consent2.xml" 2>/dev/null; then
+  note "touch access not set up: opening it"
+  xy=$(tap "$OUT/05b-consent2.xml" 'Touch access|الوصول إلى اللمس|Доступ к касаниям|触控方式')
+  if [ -n "${xy:-}" ]; then
+    adb shell input tap $xy; sleep 5; shot 05c-touch; dump 05c-touch
+    note "touch screen: $(grep -o 'text=\"[^\"]*\"' "$OUT/05c-touch.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
+    xy=$(tap "$OUT/05c-touch.xml" 'Root|روت|Суперпользователь|超级用户|Grant|السماح|Allow|Try|جرّب')
+    if [ -n "${xy:-}" ]; then
+      note "tap root route at $xy"; adb shell input tap $xy; sleep 6; shot 05d-touch2; dump 05d-touch2
+      note "after root: $(grep -o 'text=\"[^\"]*\"' "$OUT/05d-touch2.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
+    else
+      note "no root route on the touch screen"
+    fi
+    adb shell input keyevent KEYCODE_BACK; sleep 3
+  else
+    note "touch access row not tappable"
+  fi
+  shot 05e-after-touch; dump 05e-after-touch
+  xy=$(tap "$OUT/05e-after-touch.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
+  if [ -n "${xy:-}" ]; then note "tap start again at $xy"; adb shell input tap $xy; sleep 10; else note "start not found after touch setup"; fi
+  shot 05f-started; dump 05f-started
+  note "after start: $(grep -o 'text=\"[^\"]*\"' "$OUT/05f-started.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
+fi
 note "after consent: $(grep -o 'text=\"[^\"]*\"' "$OUT/05b-consent2.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
 # The assist service and its overlay windows: the one record that says whether a floating button exists, whatever
 # the screenshot shows.
