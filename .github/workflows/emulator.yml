@@ -1,0 +1,82 @@
+name: emulator-smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: APK to install
+        required: false
+        default: https://github.com/alhsryahmd266-jpg/aim-models/releases/download/aimbuddy-ar2black31-0.3.5-beta.5-black47/aimbuddy-ar2black31-0.3.5-beta.5-black47-arm64.apk
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm || true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install, launch and screenshot
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_URL: ${{ github.event.inputs.apk_url }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096
+          disable-animations: true
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics -camera-back none
+          script: |
+            set -u
+            OUT=artifacts; mkdir -p "$OUT"; PKG=com.aimbuddy.ar2black31
+            note(){ echo "$1" | tee -a "$OUT/timeline.txt"; }
+            shot(){ adb exec-out screencap -p > "$OUT/$1.png"; }
+            dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > "$OUT/$1.xml" 2>/dev/null; }
+            adb wait-for-device
+            for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 2; done
+            note "boot=$(adb shell getprop sys.boot_completed | tr -d '\r')"
+            adb shell wm dismiss-keyguard || true
+            adb logcat -c
+            note "url=$APK_URL"
+            curl -sSL -o "$OUT/app.apk" "$APK_URL"
+            ls -l "$OUT/app.apk" | tee -a "$OUT/timeline.txt"
+            sha256sum "$OUT/app.apk" | tee -a "$OUT/timeline.txt"
+            adb install -r -g "$OUT/app.apk" 2>&1 | tee "$OUT/install.txt"
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
+            sleep 12
+            shot 01-main; dump 01-main
+            note "pid=$(adb shell pidof "$PKG" | tr -d '\r\n ')"
+            note "resumed=$(adb shell dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity')"
+            adb shell input tap 540 1500 || true
+            sleep 3
+            shot 02-after-tap; dump 02-after-tap
+            note "report files: $(adb shell ls /sdcard/Android/data/$PKG/files/reports 2>&1 | tr '\n' ' ')"
+            adb logcat -d > "$OUT/logcat-all.txt" 2>&1
+            adb logcat -d | grep -iE 'FATAL|AndroidRuntime|VerifyError|am_crash' > "$OUT/fatal.txt" || true
+            note "fatal=$(wc -l < "$OUT/fatal.txt")"
+            note "still=$(adb shell pidof "$PKG" | tr -d '\r\n ')"
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
