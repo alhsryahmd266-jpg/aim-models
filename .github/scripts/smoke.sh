@@ -63,12 +63,36 @@ xy=$(tap "$OUT/01-main.xml" 'Got it|حسناً|تم|Понятно|知道了|Ope
 if [ -n "${xy:-}" ]; then
   note "dismiss dialog at $xy"; adb shell input tap $xy; sleep 3; shot 01b-after-dialog; dump 01b-after-dialog
 fi
+# The floating button: start the assist, accept the capture consent, then tap the button and look at what it does.
+note "--- panel test"
+xy=$(tap "$OUT/01-main.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
+if [ -n "${xy:-}" ]; then note "tap start at $xy"; adb shell input tap $xy; else note "start not found, tapping the play button"; adb shell input tap 540 680; fi
+sleep 8
+shot 05-consent; dump 05-consent
+xy=$(tap "$OUT/05-consent.xml" 'Start now|بدء الآن|السماح|Allow|Начать сейчас|立即开始')
+if [ -n "${xy:-}" ]; then note "tap consent at $xy"; adb shell input tap $xy; else note "consent text not found"; adb shell input tap 842 1597; fi
+sleep 10
+shot 06-panel; dump 06-panel
+note "panel nodes: $(grep -o 'text=\"[^\"]*\"' "$OUT/06-panel.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
+xy=$(tap "$OUT/06-panel.xml" 'AimBuddy|الهدف|هدف')
+if [ -n "${xy:-}" ]; then note "tap panel at $xy"; else note "panel text not found, tapping the right edge"; xy="1010 1170"; fi
+adb shell input tap $xy
+sleep 4
+shot 07-after-panel-tap; dump 07-after-panel-tap
+adb shell input tap $xy
+sleep 4
+shot 08-after-second-tap; dump 08-after-second-tap
+note "after taps: $(grep -o 'text=\"[^\"]*\"' "$OUT/08-after-second-tap.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
+
 # Settings, then the report, then save it, if the labels can be found.
 xy=$(tap "$OUT/01b-after-dialog.xml" 'الإعدادات|Settings|Настройки|设置')
 [ -n "${xy:-}" ] || xy=$(tap "$OUT/01-main.xml" 'الإعدادات|Settings|Настройки|设置')
 if [ -n "${xy:-}" ]; then
   note "tap settings at $xy"; adb shell input tap $xy; sleep 5; shot 02-settings; dump 02-settings
-  xy=$(tap "$OUT/02-settings.xml" 'التقرير|Report|Отчёт|报告')
+  for i in 1 2 3; do adb shell input swipe 540 1900 540 900 300; sleep 1; done
+sleep 2; dump 02b-settings-scrolled; shot 02b-settings-scrolled
+xy=$(tap "$OUT/02b-settings-scrolled.xml" 'التقرير|Report|Отчёт|报告')
+[ -n "${xy:-}" ] || xy=$(tap "$OUT/02-settings.xml" 'التقرير|Report|Отчёт|报告')
   if [ -n "${xy:-}" ]; then
     note "tap report at $xy"; adb shell input tap $xy; sleep 5; shot 03-report; dump 03-report
     xy=$(tap "$OUT/03-report.xml" 'حفظ التقرير|Save report|Сохранить отчёт|保存报告')
