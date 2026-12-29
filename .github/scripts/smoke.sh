@@ -51,8 +51,14 @@ shot 01-main
 dump 01-main
 note "pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r\n ')"
 note "resumed=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity')"
+# The first-run dialog ("Free and open source") covers the screen: dismiss it before looking for Settings.
+xy=$(tap "$OUT/01-main.xml" 'Got it|حسناً|تم|Понятно|知道了|Open GitHub')
+if [ -n "${xy:-}" ]; then
+  note "dismiss dialog at $xy"; adb shell input tap $xy; sleep 3; shot 01b-after-dialog; dump 01b-after-dialog
+fi
 # Settings, then the report, then save it, if the labels can be found.
-xy=$(tap "$OUT/01-main.xml" 'الإعدادات|Settings|Настройки|设置')
+xy=$(tap "$OUT/01b-after-dialog.xml" 'الإعدادات|Settings|Настройки|设置')
+[ -n "${xy:-}" ] || xy=$(tap "$OUT/01-main.xml" 'الإعدادات|Settings|Настройки|设置')
 if [ -n "${xy:-}" ]; then
   note "tap settings at $xy"; adb shell input tap $xy; sleep 5; shot 02-settings; dump 02-settings
   xy=$(tap "$OUT/02-settings.xml" 'التقرير|Report|Отчёт|报告')
