@@ -79,13 +79,27 @@ sleep 8
 shot 01d-home; dump 01d-home
 note "home nodes: $(grep -o 'text=\"[^\"]*\"' "$OUT/01d-home.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
 note "home descs: $(grep -o 'content-desc=\"[^\"]*\"' "$OUT/01d-home.xml" 2>/dev/null | sed 's/content-desc=//' | tr '\n' ' ' | cut -c1-300)"
-xy=$(tap "$OUT/01-main.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
-if [ -n "${xy:-}" ]; then note "tap start at $xy"; adb shell input tap $xy; else note "start not found, tapping the play button"; adb shell input tap 540 680; fi
+# The app opens on the Models screen; the Start button is on the screen behind it, so go back first.
+adb shell input keyevent KEYCODE_BACK; sleep 4
+shot 01e-app-home; dump 01e-app-home
+note "app home nodes: $(grep -o 'text=\"[^\"]*\"' "$OUT/01e-app-home.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
+xy=$(tap "$OUT/01e-app-home.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
+[ -n "${xy:-}" ] || xy=$(tap "$OUT/01-main.xml" 'Start|ابدأ|ابدأ التصويب|Начать|开始')
+if [ -n "${xy:-}" ]; then note "tap start at $xy"; adb shell input tap $xy; else note "start not found"; fi
 sleep 8
 shot 05-consent; dump 05-consent
-xy=$(tap "$OUT/05-consent.xml" 'Start now|بدء الآن|السماح|Allow|Начать сейчас|立即开始')
-if [ -n "${xy:-}" ]; then note "tap consent at $xy"; adb shell input tap $xy; else note "consent text not found"; adb shell input tap 842 1597; fi
-sleep 10
+xy=$(tap "$OUT/05-consent.xml" 'Start now|بدء الآن|السماح|Allow|Начать сейчас|立即开始|While using|أثناء الاستخدام|OK|موافق|Continue|متابعة|Agree|أوافق')
+if [ -n "${xy:-}" ]; then note "tap consent at $xy"; adb shell input tap $xy; else note "consent text not found"; fi
+sleep 8
+shot 05b-consent2; dump 05b-consent2
+note "after consent: $(grep -o 'text=\"[^\"]*\"' "$OUT/05b-consent2.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
+# The assist service and its overlay windows: the one record that says whether a floating button exists, whatever
+# the screenshot shows.
+adb shell dumpsys activity services com.aimbuddy.ar2black31 > "$OUT/services.txt" 2>&1
+note "assist service: $(grep -i -m3 'ServiceRecord\|isForeground\|Assist' "$OUT/services.txt" | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
+adb shell dumpsys window windows > "$OUT/windows.txt" 2>&1
+note "aimbuddy windows: $(grep -i 'aimbuddy' "$OUT/windows.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-600)"
+sleep 4
 shot 06-panel; dump 06-panel
 # The panel sits over whatever is on screen, so with AimBuddy in front it may be hidden on purpose: go to the home
 # screen and look again, which is the state a player is in when the game is open.
@@ -93,6 +107,8 @@ adb shell input keyevent KEYCODE_HOME; sleep 6
 shot 09-home-with-panel; dump 09-home-with-panel
 note "panel over home: $(grep -o 'text=\"[^\"]*\"' "$OUT/09-home-with-panel.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-200)"
 note "panel nodes: $(grep -o 'text=\"[^\"]*\"' "$OUT/06-panel.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
+adb shell dumpsys window windows > "$OUT/windows-home.txt" 2>&1
+note "aimbuddy windows on home: $(grep -i 'aimbuddy' "$OUT/windows-home.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-600)"
 xy=$(tap "$OUT/06-panel.xml" 'AimBuddy|الهدف|هدف')
 if [ -n "${xy:-}" ]; then note "tap panel at $xy"; else note "panel text not found, tapping the right edge"; xy="1010 1170"; fi
 adb shell input tap $xy
