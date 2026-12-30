@@ -25,7 +25,7 @@ def centre(n):
 ay = None
 if anchor:
     for n in root.iter('node'):
-        label = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
+        label = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip()
         if anchor.lower() in label.lower():
             c = centre(n)
             if c:
@@ -33,7 +33,7 @@ if anchor:
                 break
 best = None
 for n in root.iter('node'):
-    label = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
+    label = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip()
     if re.search(want, label, re.I):
         c = centre(n)
         if not c:
@@ -127,11 +127,17 @@ if [ -n "${SZ_URL:-}" ]; then
   done
   sleep 10
   note "shizuku process: $(adb shell 'ps -A | grep -i shizuku' 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
+  note "shizuku server running: $(adb shell 'ps -A | grep -i shizuku_server' 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-200)"
   shot 07-shizuku-after; dump 07-shizuku-after
   note "07 texts: $(texts 07-shizuku-after)"
 fi
 
 note "--- start the assist"
+for i in 1 2 3; do
+  dump 08-pre
+  xy=$(tap "$OUT/08-pre.xml" 'Got it')
+  if [ -n "${xy:-}" ]; then note "cleared a late dialog at $xy"; adb shell input tap $xy; sleep 3; else break; fi
+done
 adb shell input keyevent KEYCODE_BACK; sleep 4
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
 sleep 8
