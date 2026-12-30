@@ -177,6 +177,14 @@ if [ -n "${SZ_URL:-}" ]; then
   note "05b texts: $(texts 05b-shizuku)"
 fi
 
+note "--- the accessibility service: the third touch route, needs no root and no Shizuku"
+adb shell settings put secure accessibility_enabled 1 2>&1 | tee -a "$OUT/timeline.txt"
+adb shell settings put secure enabled_accessibility_services "$PKG/com.aimbuddy.TouchAccessibilityService" 2>&1 | tee -a "$OUT/timeline.txt"
+sleep 4
+note "accessibility services: $(adb shell settings get secure enabled_accessibility_services 2>&1 | tr -d '\r')"
+note "accessibility enabled: $(adb shell settings get secure accessibility_enabled 2>&1 | tr -d '\r')"
+note "accessibility bound: $(adb shell dumpsys accessibility 2>/dev/null | grep -iE 'aimbuddy|TouchAccessibility' | head -3 | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
+
 note "--- start the assist"
 adb shell input keyevent KEYCODE_BACK; sleep 4
 clear_dialogs
