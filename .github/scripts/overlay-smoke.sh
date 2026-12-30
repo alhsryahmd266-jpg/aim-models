@@ -203,24 +203,32 @@ note "05 texts: $(texts 05-started)"
 adb shell dumpsys activity services "$PKG" > "$OUT/services.txt" 2>&1
 note "service: $(grep -i -m3 'ServiceRecord\|Assist' "$OUT/services.txt" | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
 
-note "--- a still game frame, full screen"
-TEST_IMG_URL="${TEST_IMG_URL:-https://github.com/alhsryahmd266-jpg/aim-models/releases/download/s-x86_64-test/cod-test-frame.jpg}"
-curl -sSL -o "$OUT/frame.jpg" "$TEST_IMG_URL" && ls -l "$OUT/frame.jpg" | tee -a "$OUT/timeline.txt"
-adb push "$OUT/frame.jpg" /sdcard/Pictures/frame.jpg 2>&1 | tee -a "$OUT/timeline.txt"
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/frame.jpg >/dev/null 2>&1 || true
-adb shell am start -a android.intent.action.VIEW -d file:///sdcard/Pictures/frame.jpg -t image/jpeg 2>&1 | tee -a "$OUT/timeline.txt"
-sleep 10
-clear_dialogs
-shot 06-frame; dump 06-frame
-note "06 texts: $(texts 06-frame)"
-note "06 windows: $(adb shell dumpsys window windows 2>/dev/null | grep -iE 'Window\{' | grep -iE 'photos|gallery|chrome' | tr -d '\r' | tr '\n' '|' | cut -c1-200)"
+note "--- the screen on its side, so a still frame fills it"
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 4
+note "size: $(adb shell wm size | tr -d '\r')"
 
-note "--- a burst over the frame: one shot a second, so a moving marker can be followed"
-for i in $(seq 1 12); do
-  shot 07-burst-$i
-  sleep 1
+note "--- the still frames, one after another"
+TEST_IMG_URL="${TEST_IMG_URL:-https://github.com/alhsryahmd266-jpg/aim-models/releases/download/s-x86_64-test/cod-test-frame.jpg}"
+INDEX=0
+for URL in $(echo "$TEST_IMG_URL" | tr ',' ' '); do
+  INDEX=$((INDEX+1))
+  note "frame $INDEX: $URL"
+  curl -sSL -o "$OUT/frame$INDEX.jpg" "$URL" && ls -l "$OUT/frame$INDEX.jpg" | tee -a "$OUT/timeline.txt"
+  adb push "$OUT/frame$INDEX.jpg" "/sdcard/Pictures/frame$INDEX.jpg" 2>&1 | tee -a "$OUT/timeline.txt"
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/frame$INDEX.jpg" >/dev/null 2>&1 || true
+  adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Pictures/frame$INDEX.jpg" -t image/jpeg 2>&1 | tee -a "$OUT/timeline.txt"
+  sleep 10
+  clear_dialogs
+  shot 06-frame-$INDEX; dump 06-frame-$INDEX
+  note "06.$INDEX texts: $(texts 06-frame-$INDEX)"
+  for i in $(seq 1 6); do
+    shot 07-frame${INDEX}-burst$i
+    sleep 1
+  done
 done
-note "burst done at $(date -u +%H:%M:%S)"
+note "bursts done at $(date -u +%H:%M:%S)"
 adb shell dumpsys window windows > "$OUT/windows-overlay.txt" 2>&1
 note "overlay windows: $(grep -i "$PKG" "$OUT/windows-overlay.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-600)"
 adb shell dumpsys activity services "$PKG" > "$OUT/services-after.txt" 2>&1
