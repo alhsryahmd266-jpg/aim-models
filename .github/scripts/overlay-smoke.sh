@@ -101,6 +101,7 @@ UID_APP=$(adb shell stat -c %u "/data/data/$PKG" 2>/dev/null | tr -d '\r')
 adb shell "chown $UID_APP:$UID_APP /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml 2>/dev/null; chmod 660 /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml"
 cat > "$OUT/settings.cfg" <<'CFG'
 confidence=0.25
+detectionZoneRadius=900
 showCount=1
 showSnapLine=1
 showLabels=1
