@@ -140,6 +140,19 @@ sleep 12
 clear_dialogs
 shot 01-main; dump 01-main
 note "01 texts: $(texts 01-main)"
+xy=$(tap "$OUT/01-main.xml" '^الإعدادات$|^Settings$')
+if [ -n "${xy:-}" ]; then
+  note "tap Settings at $xy"
+  adb shell input tap $xy
+  sleep 5
+  shot 01b-settings
+  dump 01b-settings
+  note "01b texts: $(texts 01b-settings)"
+  adb shell input keyevent 4
+  sleep 3
+else
+  note "no Settings row on the main screen"
+fi
 
 note "--- press Start once: with no model the app opens its model screen instead"
 xy=$(tap "$OUT/01-main.xml" '^Start$|^ابدأ$|ابدأ التصويب')
