@@ -1,0 +1,60 @@
+name: overlay-smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: APK to install
+        required: true
+      pkg:
+        description: Package id to drive
+        required: false
+        default: com.aimbuddy.s2
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTION+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm || true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install, launch and screenshot
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_URL: ${{ github.event.inputs.apk_url }}
+          PKG: ${{ github.event.inputs.pkg }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096
+          disable-animations: true
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics -camera-back none
+          script: bash .github/scripts/overlay-smoke.sh
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: overlay-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
