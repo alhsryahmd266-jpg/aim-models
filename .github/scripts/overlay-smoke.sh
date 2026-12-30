@@ -10,6 +10,20 @@ note() { echo "$1" | tee -a "$OUT/timeline.txt"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > "$OUT/$1.xml" 2>/dev/null; }
 texts() { grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-500; }
+clear_anr() { python3 - "$1" "$2" <<'K2WP'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(1)
+for n in root.iter('node'):
+    label = ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).strip()
+    if "isn't responding" in label or 'responding' in label:
+        print('yes')
+        sys.exit(0)
+sys.exit(1)
+K2WP
+}
 command_from_dump() { python3 - "$1" <<'C4KV'
 import sys, xml.etree.ElementTree as ET
 try:
@@ -175,8 +189,18 @@ for i in 1 2 3 4; do
   xy=$(tap "$OUT/08-pre.xml" 'Got it')
   if [ -n "${xy:-}" ]; then note "dismissed the notice at $xy (attempt $i)"; adb shell input tap $xy; sleep 3; else break; fi
 done
-# The app opens on the Models screen; Start is on the screen behind it.
+# The launcher ANRs on this emulator with software rendering, and its dialog swallows every tap.
+adb shell am force-stop com.google.android.apps.nexuslauncher 2>/dev/null || true
+adb shell am force-stop com.android.launcher3 2>/dev/null || true
 adb shell input keyevent KEYCODE_BACK; sleep 5
+dump 08a-home; note "08a texts: $(texts 08a-home)"
+if clear_anr "$OUT/08a-home.xml" >/dev/null; then
+  xy=$(tap "$OUT/08a-home.xml" 'Wait|انتظار|Подождать')
+  if [ -n "${xy:-}" ]; then note "dismissed an ANR dialog at $xy"; adb shell input tap $xy; sleep 4; fi
+  adb shell am force-stop com.google.android.apps.nexuslauncher 2>/dev/null || true
+  adb shell input keyevent KEYCODE_BACK; sleep 4
+  dump 08a-home; note "08a after ANR: $(texts 08a-home)"
+fi
 shot 08-app-front; dump 08-app-front
 note "08 texts: $(texts 08-app-front)"
 xy=$(tap "$OUT/08-app-front.xml" '^Start$|^ابدأ$|ابدأ التصويب')
