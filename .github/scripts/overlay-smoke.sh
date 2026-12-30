@@ -185,10 +185,15 @@ note "accessibility services: $(adb shell settings get secure enabled_accessibil
 note "accessibility enabled: $(adb shell settings get secure accessibility_enabled 2>&1 | tr -d '\r')"
 note "accessibility bound: $(adb shell dumpsys accessibility 2>/dev/null | grep -iE 'aimbuddy|TouchAccessibility' | head -3 | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
 
-note "--- start the assist"
-adb shell input keyevent KEYCODE_BACK; sleep 4
+note "--- back to the main screen, then start the assist"
+xy=$(tap "$OUT/03-model-ready.xml" '^Done$|^تم$')
+if [ -n "${xy:-}" ]; then note "tap Done at $xy"; adb shell input tap $xy; sleep 5; else note "no Done button"; adb shell input keyevent KEYCODE_BACK; sleep 4; fi
 clear_dialogs
 dump 04-main
+if ! tap "$OUT/04-main.xml" '^Start$|^ابدأ$' >/dev/null 2>&1; then
+  note "no Start on this screen; going back once"
+  adb shell input keyevent KEYCODE_BACK; sleep 4; clear_dialogs; dump 04-main
+fi
 xy=$(tap "$OUT/04-main.xml" '^Start$|^ابدأ$')
 if [ -n "${xy:-}" ]; then note "tap Start at $xy"; adb shell input tap $xy; else note "Start not found on the main screen"; fi
 sleep 12
