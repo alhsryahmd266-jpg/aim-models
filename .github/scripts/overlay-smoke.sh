@@ -171,13 +171,21 @@ clear_dialogs
 dump 03b-main; note "03b texts: $(texts 03b-main)"
 
 note "--- back to the main screen, then start the assist"
-xy=$(tap "$OUT/03b-main.xml" '^Done$|^تم$')
-if [ -n "${xy:-}" ]; then note "tap Done at $xy"; adb shell input tap $xy; sleep 5; else note "no Done button"; adb shell input keyevent KEYCODE_BACK; sleep 4; fi
+# The main screen already carries Start once a model is in use, so try Start first and only look for Done when it is
+# missing. Never press BACK here: on the main screen that leaves the app and the taps after it land on the launcher.
+adb shell am start -n "$PKG/com.aimbuddy.MainActivity" >/dev/null 2>&1
+sleep 6
 clear_dialogs
-dump 04-main
-if ! tap "$OUT/04-main.xml" '^Start$|^ابدأ$' >/dev/null 2>&1; then
-  note "no Start on this screen; going back once"
-  adb shell input keyevent KEYCODE_BACK; sleep 4; clear_dialogs; dump 04-main
+dump 04-main; note "04 texts: $(texts 04-main)"
+xy=$(tap "$OUT/04-main.xml" '^Start$|^ابدأ$')
+if [ -z "${xy:-}" ]; then
+  xy=$(tap "$OUT/04-main.xml" '^Done$|^تم$')
+  if [ -n "${xy:-}" ]; then
+    note "tap Done at $xy"; adb shell input tap $xy; sleep 6; clear_dialogs; dump 04-main
+    note "04 texts after Done: $(texts 04-main)"
+  else
+    note "neither Start nor Done on the main screen"
+  fi
 fi
 xy=$(tap "$OUT/04-main.xml" '^Start$|^ابدأ$')
 if [ -n "${xy:-}" ]; then note "tap Start at $xy"; adb shell input tap $xy; else note "Start not found on the main screen"; fi
