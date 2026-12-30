@@ -17,7 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Clone ncnn
-        run: git clone --depth 1 --branch "${{ github.event.inputs.ncnn_ref }}" https://github.com/Tencent/ncnn.git ncnn
+        run: |
+          git clone --branch "${{ github.event.inputs.ncnn_ref }}" https://github.com/Tencent/ncnn.git ncnn
+          cd ncnn && git submodule update --init --recursive --depth 1 && ls -la glslang | head
       - name: Build for x86_64
         run: |
           set -x
