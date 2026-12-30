@@ -42,7 +42,7 @@ jobs:
             -DNCNN_BUILD_BENCHMARK=OFF \
             -DNCNN_BUILD_TESTS=OFF \
             -DNCNN_OPENMP=OFF \
-            -DNCNN_PIXEL=OFF \
+            -DNCNN_PIXEL=ON \
             -DNCNN_PIXEL_ROTATE=OFF \
             -DNCNN_PIXEL_AFFINE=OFF \
             -DNCNN_PIXEL_DRAWING=OFF \
