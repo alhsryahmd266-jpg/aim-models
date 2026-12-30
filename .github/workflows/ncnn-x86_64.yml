@@ -29,7 +29,7 @@ jobs:
             -DANDROID_ABI=x86_64 \
             -DANDROID_PLATFORM=android-30 \
             -DCMAKE_BUILD_TYPE=Release \
-            -DNCNN_VULKAN=OFF \
+            -DNCNN_VULKAN=ON \
             -DNCNN_BUILD_TOOLS=OFF \
             -DNCNN_BUILD_EXAMPLES=OFF \
             -DNCNN_BUILD_BENCHMARK=OFF \
@@ -41,8 +41,10 @@ jobs:
             -DNCNN_PIXEL_DRAWING=OFF \
             -DNCNN_STRING_STYLE=ON
           cmake --build build -j4
-          ls -la build/src/libncnn.a
+          mkdir -p out
+          find build -name "*.a" -exec cp {} out/ \;
+          ls -la out/
       - uses: actions/upload-artifact@v4
         with:
           name: libncnn-x86_64
-          path: build/src/libncnn.a
+          path: out/
