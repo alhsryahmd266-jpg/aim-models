@@ -57,7 +57,7 @@ clear_dialogs() {
   for i in 1 2 3 4 5 6 7 8; do
     dump dlg
     label=$(grep -o 'text="[^"]*"' "$OUT/dlg.xml" 2>/dev/null | grep -viE 'text=""' | tr '\n' ' ' | cut -c1-200)
-    xy=$(tap "$OUT/dlg.xml" '^(Wait|Close app|Got it|OK|Allow|While using the app|Only this time|Start now|Continue|انتظار|إغلاق التطبيق|حسنًا|سماح|أثناء استخدام التطبيق|هذه المرة فقط|ابدأ الآن|متابعة)$')
+    xy=$(tap "$OUT/dlg.xml" '^(Wait|Close app|Got it|OK|Allow|While using the app|Only this time|Start now|Continue|انتظار|إغلاق التطبيق|حسنًا|سماح|أثناء استخدام التطبيق|هذه المرة فقط|ابدأ الآن|البدء الآن|متابعة)$')
     [ -n "${xy:-}" ] || return 0
     note "clear_dialogs round $i: tap $xy on: $label"
     adb shell input tap $xy
