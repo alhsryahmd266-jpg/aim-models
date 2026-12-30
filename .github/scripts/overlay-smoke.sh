@@ -10,6 +10,19 @@ note() { echo "$1" | tee -a "$OUT/timeline.txt"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > "$OUT/$1.xml" 2>/dev/null; }
 texts() { grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-500; }
+command_from_dump() { python3 - "$1" <<'C4KV'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(1)
+for n in root.iter('node'):
+    t = (n.get('text') or '') + (n.get('content-desc') or '')
+    if 'start.sh' in t or 'app_process' in t:
+        print(t.strip())
+        break
+C4KV
+}
 tap() { python3 - "$1" "$2" "${3:-}" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 path, want = sys.argv[1], sys.argv[2]
@@ -128,6 +141,28 @@ if [ -n "${SZ_URL:-}" ]; then
   sleep 10
   note "shizuku process: $(adb shell 'ps -A | grep -i shizuku' 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
   note "shizuku server running: $(adb shell 'ps -A | grep -i shizuku_server' 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-200)"
+  # The app itself knows the command that starts its server: its own screen shows it behind "View command".
+  xy=$(tap "$OUT/06-shizuku.xml" 'View command')
+  if [ -z "${xy:-}" ]; then xy=$(tap "$OUT/07-shizuku-after.xml" 'View command'); fi
+  if [ -n "${xy:-}" ]; then
+    note "tap View command at $xy"
+    adb shell input tap $xy; sleep 4
+    shot 06b-command; dump 06b-command
+    note "06b texts: $(texts 06b-command)"
+    CMD=$(command_from_dump "$OUT/06b-command.xml")
+    note "command from the screen: $CMD"
+    if [ -n "${CMD:-}" ]; then
+      RUN="${CMD#adb shell }"
+      note "running: $RUN"
+      adb shell "$RUN" 2>&1 | tee -a "$OUT/timeline.txt"
+      sleep 8
+      note "shizuku after command: $(adb shell 'ps -A | grep -i shizuku' 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
+      shot 06c-shizuku-started; dump 06c-shizuku-started
+      note "06c texts: $(texts 06c-shizuku-started)"
+    fi
+  else
+    note "no View command button on the Shizuku screen"
+  fi
   shot 07-shizuku-after; dump 07-shizuku-after
   note "07 texts: $(texts 07-shizuku-after)"
 fi
