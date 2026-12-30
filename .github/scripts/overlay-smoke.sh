@@ -133,15 +133,15 @@ if [ -n "${SZ_URL:-}" ]; then
 fi
 
 note "--- start the assist"
-for i in 1 2 3; do
+adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
+sleep 10
+for i in 1 2 3 4; do
   dump 08-pre
   xy=$(tap "$OUT/08-pre.xml" 'Got it')
-  if [ -n "${xy:-}" ]; then note "cleared a late dialog at $xy"; adb shell input tap $xy; sleep 3; else break; fi
+  if [ -n "${xy:-}" ]; then note "dismissed the notice at $xy (attempt $i)"; adb shell input tap $xy; sleep 3; else break; fi
 done
-adb shell input keyevent KEYCODE_BACK; sleep 4
-adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
-sleep 8
-adb shell input keyevent KEYCODE_BACK; sleep 4
+# The app opens on the Models screen; Start is on the screen behind it.
+adb shell input keyevent KEYCODE_BACK; sleep 5
 shot 08-app-front; dump 08-app-front
 note "08 texts: $(texts 08-app-front)"
 xy=$(tap "$OUT/08-app-front.xml" '^Start$|^ابدأ$|ابدأ التصويب')
