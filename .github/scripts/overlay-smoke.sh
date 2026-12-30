@@ -99,8 +99,25 @@ adb shell "mkdir -p /data/data/$PKG/shared_prefs"
 adb push "$OUT/aimbuddy_prefs.xml" "/data/data/$PKG/shared_prefs/aimbuddy_prefs.xml" 2>&1 | tee -a "$OUT/timeline.txt"
 UID_APP=$(adb shell stat -c %u "/data/data/$PKG" 2>/dev/null | tr -d '\r')
 adb shell "chown $UID_APP:$UID_APP /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml 2>/dev/null; chmod 660 /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml"
+cat > "$OUT/settings.cfg" <<'CFG'
+confidence=0.25
+showCount=1
+showSnapLine=1
+showLabels=1
+showAimPoint=1
+showDetectionArea=1
+showAimReach=1
+CFG
+adb shell "mkdir -p /data/data/$PKG/files"
+adb push "$OUT/settings.cfg" "/data/data/$PKG/files/settings.cfg" 2>&1 | tee -a "$OUT/timeline.txt"
+adb shell "chown $UID_APP:$UID_APP /data/data/$PKG/files/settings.cfg 2>/dev/null; chmod 660 /data/data/$PKG/files/settings.cfg"
+note "settings.cfg: $(adb shell cat /data/data/$PKG/files/settings.cfg 2>&1 | tr '\n' ' ')"
 note "app uid: $UID_APP"
 note "prefs: $(adb shell cat /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml 2>&1 | tr '\n' ' ')"
+
+note "--- can anything inject a touch here"
+note "su binary: $(adb shell 'which su || ls /system/xbin/su /system/bin/su 2>/dev/null' 2>&1 | tr -d '\r' | tr '\n' ' ')"
+note "su id: $(adb shell su -c id 2>&1 | tr -d '\r' | head -1)"
 
 note "--- launch"
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
@@ -157,12 +174,12 @@ shot 06-frame; dump 06-frame
 note "06 texts: $(texts 06-frame)"
 note "06 windows: $(adb shell dumpsys window windows 2>/dev/null | grep -iE 'Window\{' | grep -iE 'photos|gallery|chrome' | tr -d '\r' | tr '\n' '|' | cut -c1-200)"
 
-note "--- the overlay over the frame"
-for i in 1 2 3 4 5 6; do
-  sleep 4
-  clear_dialogs
-  shot 07-overlay-$i
+note "--- a burst over the frame: one shot a second, so a moving marker can be followed"
+for i in $(seq 1 12); do
+  shot 07-burst-$i
+  sleep 1
 done
+note "burst done at $(date -u +%H:%M:%S)"
 adb shell dumpsys window windows > "$OUT/windows-overlay.txt" 2>&1
 note "overlay windows: $(grep -i "$PKG" "$OUT/windows-overlay.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-600)"
 adb shell dumpsys activity services "$PKG" > "$OUT/services-after.txt" 2>&1
