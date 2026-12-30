@@ -137,13 +137,13 @@ note "--- take a model from the app's own store"
 xy=$(tap "$OUT/02-model-screen.xml" '^Get$')
 [ -n "${xy:-}" ] || xy=$(tap "$OUT/02-model-screen.xml" '^Get$|^Download$|^تنزيل$')
 if [ -n "${xy:-}" ]; then note "tap Get at $xy"; adb shell input tap $xy; else note "no Get button on the model screen"; fi
-for i in $(seq 1 30); do
+for i in $(seq 1 12); do
   sleep 5
   clear_dialogs
   dump model-$i
   t=$(texts model-$i)
   case "$t" in *"In use"*|*"مثبّت"*|*"قيد الاستخدام"*) note "model ready at poll $i: $(echo "$t" | cut -c1-200)"; break;; esac
-  if [ "$i" = 30 ]; then note "model not ready; last texts: $(echo "$t" | cut -c1-300)"; fi
+  if [ "$i" = 12 ]; then note "model not ready; last texts: $(echo "$t" | cut -c1-300)"; fi
 done
 shot 03-model-ready; dump 03-model-ready
 note "03 texts: $(texts 03-model-ready)"
