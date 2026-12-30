@@ -10,6 +10,10 @@ on:
         description: Package id to drive
         required: false
         default: com.aimbuddy.s2
+      test_img_url:
+        description: Still frame to put on the screen
+        required: false
+        default: https://github.com/alhsryahmd266-jpg/aim-models/releases/download/s-x86_64-test/cod-test-frame.jpg
 
 permissions:
   contents: read
@@ -39,6 +43,7 @@ jobs:
         env:
           APK_URL: ${{ github.event.inputs.apk_url }}
           PKG: ${{ github.event.inputs.pkg }}
+          TEST_IMG_URL: ${{ github.event.inputs.test_img_url }}
         with:
           api-level: 34
           target: google_apis
