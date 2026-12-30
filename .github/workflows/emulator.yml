@@ -6,6 +6,10 @@ on:
       apk_url:
         description: APK to install
         required: false
+      pkg:
+        description: Package id to drive (default the ar2black31 test build)
+        required: false
+        default: com.aimbuddy.ar2black31
         default: https://github.com/alhsryahmd266-jpg/aim-models/releases/download/aimbuddy-ar2black31-0.3.5-beta.5-black47/aimbuddy-ar2black31-0.3.5-beta.5-black47-arm64.apk
 
 permissions:
@@ -35,6 +39,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           APK_URL: ${{ github.event.inputs.apk_url }}
+          PKG: ${{ github.event.inputs.pkg }}
         with:
           api-level: 34
           target: google_apis
