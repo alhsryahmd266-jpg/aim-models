@@ -190,6 +190,21 @@ if [ -n "${SZ_URL:-}" ]; then
   note "07 texts: $(texts 07-shizuku-after)"
 fi
 
+note "--- the app's own settings file"
+note "settings.cfg: $(adb shell cat /data/data/$PKG/files/settings.cfg 2>&1 | tr '\n' ' ' | cut -c1-600)"
+
+note "--- put a test frame on the screen (a still from the game, not a live game)"
+TEST_IMG_URL="${TEST_IMG_URL:-https://github.com/alhsryahmd266-jpg/aim-models/releases/download/s-x86_64-test/cod-test-frame.jpg}"
+curl -sSL -o "$OUT/frame.jpg" "$TEST_IMG_URL" && ls -l "$OUT/frame.jpg" | tee -a "$OUT/timeline.txt"
+adb push "$OUT/frame.jpg" /sdcard/Pictures/frame.jpg 2>&1 | tee -a "$OUT/timeline.txt"
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/frame.jpg >/dev/null 2>&1 || true
+adb shell am start -a android.intent.action.VIEW -d file:///sdcard/Pictures/frame.jpg -t image/jpeg 2>&1 | tee -a "$OUT/timeline.txt"
+sleep 6
+shot 07b-frame; dump 07b-frame
+note "07b texts: $(texts 07b-frame)"
+# Photos and the gallery both open it zoomed to fit; a small pinch out fills the screen with the picture.
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+
 note "--- start the assist"
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
 sleep 10
