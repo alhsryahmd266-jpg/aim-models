@@ -57,7 +57,7 @@ clear_dialogs() {
   for i in 1 2 3 4 5 6 7 8; do
     dump dlg
     label=$(grep -o 'text="[^"]*"' "$OUT/dlg.xml" 2>/dev/null | grep -viE 'text=""' | tr '\n' ' ' | cut -c1-200)
-    xy=$(tap "$OUT/dlg.xml" '^(Wait|Close app|Got it|OK|Allow|While using the app|Only this time|Start now|Continue)$')
+    xy=$(tap "$OUT/dlg.xml" '^(Wait|Close app|Got it|OK|Allow|While using the app|Only this time|Start now|Continue|انتظار|إغلاق التطبيق|حسنًا|سماح|أثناء استخدام التطبيق|هذه المرة فقط|ابدأ الآن|متابعة)$')
     [ -n "${xy:-}" ] || return 0
     note "clear_dialogs round $i: tap $xy on: $label"
     adb shell input tap $xy
@@ -71,6 +71,20 @@ for i in $(seq 1 90); do
   sleep 2
 done
 note "boot_completed=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
+LOCALE="${LOCALE:-}"
+if [ -n "$LOCALE" ]; then
+  note "--- set the device language to $LOCALE"
+  adb root >/dev/null 2>&1 || true
+  sleep 2
+  adb shell "setprop persist.sys.locale $LOCALE" 2>&1 | tee -a "$OUT/timeline.txt"
+  adb shell "setprop ctl.restart zygote" >/dev/null 2>&1 || true
+  for i in $(seq 1 40); do
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+    sleep 3
+  done
+  sleep 6
+  note "locale now: $(adb shell getprop persist.sys.locale 2>&1 | tr -d '\r')"
+fi
 adb root 2>&1 | tee -a "$OUT/timeline.txt"
 sleep 3; adb wait-for-device
 note "adb id: $(adb shell id 2>&1 | tr -d '\r' | cut -c1-60)"
@@ -135,8 +149,8 @@ shot 02-model-screen; dump 02-model-screen
 note "02 texts: $(texts 02-model-screen)"
 
 note "--- take a model from the app's own store"
-xy=$(tap "$OUT/02-model-screen.xml" '^Get$')
-[ -n "${xy:-}" ] || xy=$(tap "$OUT/02-model-screen.xml" '^Get$|^Download$|^تنزيل$')
+xy=$(tap "$OUT/02-model-screen.xml" '^Get$|^نزّل$')
+[ -n "${xy:-}" ] || xy=$(tap "$OUT/02-model-screen.xml" '^Get$|^Download$|^تنزيل$|^نزّل$')
 if [ -n "${xy:-}" ]; then note "tap Get at $xy"; adb shell input tap $xy; else note "no Get button on the model screen"; fi
 for i in $(seq 1 12); do
   sleep 5
