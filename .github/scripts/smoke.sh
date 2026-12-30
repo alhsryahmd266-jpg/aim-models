@@ -4,7 +4,7 @@
 set -u
 OUT=artifacts
 mkdir -p "$OUT"
-PKG=com.aimbuddy.ar2black31
+PKG="${PKG:-com.aimbuddy.ar2black31}"
 APK_URL="${APK_URL:?APK_URL is required}"
 note() { echo "$1" | tee -a "$OUT/timeline.txt"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -99,7 +99,7 @@ for attempt in 1 2 3; do
   fi
 done
 # The floating panel and the boxes are drawn over other apps, which needs this special permission. -g does not grant it.
-adb shell appops set com.aimbuddy.ar2black31 SYSTEM_ALERT_WINDOW allow 2>&1 | tee -a "$OUT/timeline.txt"
+adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow 2>&1 | tee -a "$OUT/timeline.txt"
 # Shizuku is the touch route the app is built around, and adb can start it: it is the only way the assist runs here.
 note "--- shizuku"
 SZ_URL=$(curl -s https://api.github.com/repos/RikkaApps/Shizuku/releases/latest | python3 -c "import json,sys;d=json.load(sys.stdin);print([a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.apk')][0])" 2>/dev/null)
@@ -125,8 +125,8 @@ if [ -n "${SZ_URL:-}" ]; then
   shot 03b-shizuku-started; dump 03b-shizuku-started
   note "shizuku screen: $(grep -o 'text=\"[^\"]*\"' "$OUT/03b-shizuku-started.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
 fi
-note "overlay permission: $(adb shell appops get com.aimbuddy.ar2black31 SYSTEM_ALERT_WINDOW 2>&1 | tr -d '\r')"
-adb shell am start -n com.aimbuddy.ar2black31/com.aimbuddy.MainActivity >/dev/null 2>&1 || true
+note "overlay permission: $(adb shell appops get $PKG SYSTEM_ALERT_WINDOW 2>&1 | tr -d '\r')"
+adb shell am start -n $PKG/com.aimbuddy.MainActivity >/dev/null 2>&1 || true
 sleep 8
 shot 01d-home; dump 01d-home
 note "home nodes: $(grep -o 'text=\"[^\"]*\"' "$OUT/01d-home.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
@@ -180,11 +180,11 @@ if grep -q 'Not set up' "$OUT/05b-consent2.xml" 2>/dev/null; then
     note "tap capture consent at $xy"; adb shell input tap $xy; sleep 10
     shot 05g-consented; dump 05g-consented
     note "after consent2: $(grep -o 'text=\"[^\"]*\"' "$OUT/05g-consented.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-400)"
-    note "assist service 2: $(adb shell dumpsys activity services com.aimbuddy.ar2black31 2>/dev/null | grep -m3 -i 'ServiceRecord\|Assist' | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
+    note "assist service 2: $(adb shell dumpsys activity services $PKG 2>/dev/null | grep -m3 -i 'ServiceRecord\|Assist' | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
     adb shell dumpsys window windows > "$OUT/windows-started.txt" 2>&1
     note "aimbuddy windows started: $(grep -i 'aimbuddy' "$OUT/windows-started.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-800)"
-    adb shell ls -l /sdcard/Android/data/com.aimbuddy.ar2black31/files/ 2>&1 | tee -a "$OUT/timeline.txt"
-    adb shell ls -l /sdcard/Android/data/com.aimbuddy.ar2black31/files/reports/ 2>&1 | tee -a "$OUT/timeline.txt"
+    adb shell ls -l /sdcard/Android/data/$PKG/files/ 2>&1 | tee -a "$OUT/timeline.txt"
+    adb shell ls -l /sdcard/Android/data/$PKG/files/reports/ 2>&1 | tee -a "$OUT/timeline.txt"
   else
     note "no capture consent after start"
   fi
@@ -192,7 +192,7 @@ fi
 note "after consent: $(grep -o 'text=\"[^\"]*\"' "$OUT/05b-consent2.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-300)"
 # The assist service and its overlay windows: the one record that says whether a floating button exists, whatever
 # the screenshot shows.
-adb shell dumpsys activity services com.aimbuddy.ar2black31 > "$OUT/services.txt" 2>&1
+adb shell dumpsys activity services $PKG > "$OUT/services.txt" 2>&1
 note "assist service: $(grep -i -m3 'ServiceRecord\|isForeground\|Assist' "$OUT/services.txt" | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
 adb shell dumpsys window windows > "$OUT/windows.txt" 2>&1
 note "aimbuddy windows: $(grep -i 'aimbuddy' "$OUT/windows.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-600)"
@@ -203,11 +203,11 @@ note "aimbuddy windows: $(grep -i 'aimbuddy' "$OUT/windows.txt" | grep -i 'Windo
 adb shell input keyevent KEYCODE_APP_SWITCH > /dev/null 2>&1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
 sleep 3
-adb shell dumpsys activity services com.aimbuddy.ar2black31 > "$OUT/services-after-recents.txt" 2>&1
+adb shell dumpsys activity services $PKG > "$OUT/services-after-recents.txt" 2>&1
 note "assist service after recents: $(grep -i -m3 'ServiceRecord\|Assist' "$OUT/services-after-recents.txt" | tr -d '\r' | tr '\n' | tr '|' | cut -c1-300)"
-adb shell am kill com.aimbuddy.ar2black31 > /dev/null 2>&1
+adb shell am kill $PKG > /dev/null 2>&1
 sleep 6
-adb shell dumpsys activity services com.aimbuddy.ar2black31 > "$OUT/services-after-kill.txt" 2>&1
+adb shell dumpsys activity services $PKG > "$OUT/services-after-kill.txt" 2>&1
 note "assist service after kill: $(grep -i -m3 'ServiceRecord\|Assist' "$OUT/services-after-kill.txt" | tr -d '\r' | tr '\n' | tr '|' | cut -c1-300)"
 sleep 4
 shot 06-panel; dump 06-panel
