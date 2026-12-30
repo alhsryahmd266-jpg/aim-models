@@ -151,31 +151,7 @@ note "03 texts: $(texts 03-model-ready)"
 note "settings.cfg: $(adb shell cat /data/data/$PKG/files/settings.cfg 2>&1 | tr '\n' ' ' | cut -c1-400)"
 note "touch access line: $(texts 05-started | grep -o 'Touch access[^"]*' | cut -c1-80)"
 
-note "--- Shizuku, started from adb: the emulator has no su an app may use"
-note "su: $(adb shell 'ls -l /system/xbin/su /system/bin/su' 2>&1 | tr -d '\r' | tr '\n' ' ')"
-SZ_URL=$(curl -s https://api.github.com/repos/RikkaApps/Shizuku/releases/latest | python3 -c "import json,sys;d=json.load(sys.stdin);print([a['browser_download_url'] for a in d.get('assets',[]) if a['name'].endswith('.apk')][0])" 2>/dev/null)
-note "shizuku url: $SZ_URL"
-if [ -n "${SZ_URL:-}" ]; then
-  curl -sSL -o "$OUT/shizuku.apk" "$SZ_URL"
-  adb install -r "$OUT/shizuku.apk" 2>&1 | tail -2 | tee -a "$OUT/timeline.txt"
-  adb shell am start -n moe.shizuku.privileged.api/moe.shizuku.manager.MainActivity 2>&1 | tee -a "$OUT/timeline.txt"
-  sleep 14
-  clear_dialogs
-  SZ_START=/storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh
-  if adb shell test -f "$SZ_START"; then
-    note "shizuku start.sh found; running it"
-    adb shell sh "$SZ_START" 2>&1 | tee -a "$OUT/timeline.txt"
-  else
-    SZ_APK=$(adb shell pm path moe.shizuku.privileged.api | head -1 | sed 's/^package://' | tr -d '\r')
-    note "no start.sh; starting the server through app_process ($SZ_APK)"
-    adb shell "CLASSPATH=$SZ_APK nohup app_process /system/bin --nice-name=shizuku_server rikka.shizuku.server.ShizukuService >/data/local/tmp/shizuku.log 2>&1 &" 2>&1 | tee -a "$OUT/timeline.txt"
-    sleep 12
-  fi
-  note "shizuku procs: $(adb shell 'ps -A | grep -i shizuku' 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-400)"
-  note "shizuku log: $(adb shell 'cat /data/local/tmp/shizuku.log' 2>/dev/null | tr -d '\r' | tr '\n' '|' | cut -c1-400)"
-  shot 05b-shizuku; dump 05b-shizuku
-  note "05b texts: $(texts 05b-shizuku)"
-fi
+note "--- Shizuku: skipped in this run (its Developer options screen swallowed the Start tap in run 52697611804)"
 
 note "--- the accessibility service: the third touch route, needs no root and no Shizuku"
 adb shell settings put secure accessibility_enabled 1 2>&1 | tee -a "$OUT/timeline.txt"
@@ -185,8 +161,17 @@ note "accessibility services: $(adb shell settings get secure enabled_accessibil
 note "accessibility enabled: $(adb shell settings get secure accessibility_enabled 2>&1 | tr -d '\r')"
 note "accessibility bound: $(adb shell dumpsys accessibility 2>/dev/null | grep -iE 'aimbuddy|TouchAccessibility' | head -3 | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
 
+note "--- make sure nothing else is on top: close Shizuku if an older run left it installed"
+adb shell am force-stop moe.shizuku.privileged.api 2>/dev/null || true
+adb shell am force-stop "$PKG" 2>/dev/null || true
+sleep 2
+adb shell am start -n "$PKG/com.aimbuddy.MainActivity" >/dev/null 2>&1
+sleep 8
+clear_dialogs
+dump 03b-main; note "03b texts: $(texts 03b-main)"
+
 note "--- back to the main screen, then start the assist"
-xy=$(tap "$OUT/03-model-ready.xml" '^Done$|^تم$')
+xy=$(tap "$OUT/03b-main.xml" '^Done$|^تم$')
 if [ -n "${xy:-}" ]; then note "tap Done at $xy"; adb shell input tap $xy; sleep 5; else note "no Done button"; adb shell input keyevent KEYCODE_BACK; sleep 4; fi
 clear_dialogs
 dump 04-main
