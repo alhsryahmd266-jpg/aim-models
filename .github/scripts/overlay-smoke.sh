@@ -70,27 +70,33 @@ adb install -r -g "$OUT/app.apk" 2>&1 | tee "$OUT/install.txt"
 note "pm path: $(adb shell pm path "$PKG" 2>&1 | tr -d '\r' | tr '\n' ' ')"
 adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow 2>&1 | tee -a "$OUT/timeline.txt"
 
-note "--- launch and dismiss the first-run dialog"
+note "--- launch and clear the first-run dialog"
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
-sleep 12
+sleep 15
 shot 01-launch; dump 01-launch
 note "01 texts: $(texts 01-launch)"
-xy=$(tap "$OUT/01-launch.xml" 'Got it')
-if [ -n "${xy:-}" ]; then note "tap Got it at $xy"; adb shell input tap $xy; sleep 4; fi
+# The dialog appears a moment after the first frame, so it is looked for over several dumps rather than once.
+for i in 1 2 3 4 5 6; do
+  xy=$(tap "$OUT/01-launch.xml" 'Got it')
+  [ -n "${xy:-}" ] || { sleep 4; dump 01-launch; xy=$(tap "$OUT/01-launch.xml" 'Got it'); }
+  if [ -n "${xy:-}" ]; then
+    note "tap Got it at $xy (attempt $i)"
+    adb shell input tap $xy; sleep 3
+    dump 01-launch
+    if ! grep -q 'Got it' "$OUT/01-launch.xml" 2>/dev/null; then note "dialog cleared"; break; fi
+  else
+    note "no dialog (attempt $i)"; break
+  fi
+done
 shot 02-after-dialog; dump 02-after-dialog
 note "02 texts: $(texts 02-after-dialog)"
 
 note "--- install a model from the app's own store"
-adb shell input keyevent KEYCODE_BACK; sleep 4
-shot 03-home; dump 03-home
-note "03 texts: $(texts 03-home)"
-xy=$(tap "$OUT/03-home.xml" 'Models|النماذج|Модели|模型')
-if [ -n "${xy:-}" ]; then note "open Models at $xy"; adb shell input tap $xy; sleep 5; fi
+xy=$(tap "$OUT/02-after-dialog.xml" '^Get$' 'AimBuddy General')
+[ -n "${xy:-}" ] || xy=$(tap "$OUT/02-after-dialog.xml" '^Get$')
+if [ -n "${xy:-}" ]; then note "tap Get at $xy"; adb shell input tap $xy; sleep 5; else note "no Get button found"; fi
 shot 04-models; dump 04-models
 note "04 texts: $(texts 04-models)"
-xy=$(tap "$OUT/04-models.xml" '^Get$|^تنزيل$' 'AimBuddy General')
-[ -n "${xy:-}" ] || xy=$(tap "$OUT/04-models.xml" 'Get')
-if [ -n "${xy:-}" ]; then note "tap Get at $xy"; adb shell input tap $xy; else note "no Get button found"; fi
 for i in $(seq 1 24); do
   sleep 5
   dump 05-model-$i
@@ -107,7 +113,7 @@ note "shizuku url: $SZ_URL"
 if [ -n "${SZ_URL:-}" ]; then
   curl -sSL -o "$OUT/shizuku.apk" "$SZ_URL"
   adb install -r "$OUT/shizuku.apk" 2>&1 | tee "$OUT/shizuku-install.txt"
-  adb shell am start -n moe.shizuku.manager/.MainActivity 2>&1 | tee -a "$OUT/timeline.txt"
+  adb shell am start -n moe.shizuku.privileged.api/moe.shizuku.manager.MainActivity 2>&1 | tee -a "$OUT/timeline.txt"
   sleep 15
   shot 06-shizuku; dump 06-shizuku
   note "06 texts: $(texts 06-shizuku)"
@@ -126,8 +132,10 @@ if [ -n "${SZ_URL:-}" ]; then
 fi
 
 note "--- start the assist"
+adb shell input keyevent KEYCODE_BACK; sleep 4
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
 sleep 8
+adb shell input keyevent KEYCODE_BACK; sleep 4
 shot 08-app-front; dump 08-app-front
 note "08 texts: $(texts 08-app-front)"
 xy=$(tap "$OUT/08-app-front.xml" '^Start$|^ابدأ$|ابدأ التصويب')
