@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Drives the emulator end to end: install the app, put a model in place, start the assist, show a still game frame
-# full screen, and screenshot the overlay drawing on it.
+# Drives the emulator end to end: install the app, take a model from the app's own store, start the assist, show a
+# still game frame full screen, and screenshot the overlay drawing on it.
 set -u
 OUT=artifacts
 mkdir -p "$OUT"
@@ -106,35 +106,42 @@ note "--- launch"
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
 sleep 12
 clear_dialogs
-shot 01-app; dump 01-app
-note "01 texts: $(texts 01-app)"
+shot 01-main; dump 01-main
+note "01 texts: $(texts 01-main)"
 
-note "--- a model from the app's own store"
-xy=$(tap "$OUT/01-app.xml" '^Get$' 'AimBuddy General')
-[ -n "${xy:-}" ] || xy=$(tap "$OUT/01-app.xml" '^Get$')
-if [ -n "${xy:-}" ]; then note "tap Get at $xy"; adb shell input tap $xy; sleep 5; else note "no Get button found (a model may already be in use)"; fi
-for i in $(seq 1 24); do
+note "--- press Start once: with no model the app opens its model screen instead"
+xy=$(tap "$OUT/01-main.xml" '^Start$|^ابدأ$|ابدأ التصويب')
+if [ -n "${xy:-}" ]; then note "tap Start at $xy"; adb shell input tap $xy; sleep 8; else note "Start not found on the main screen"; fi
+clear_dialogs
+shot 02-model-screen; dump 02-model-screen
+note "02 texts: $(texts 02-model-screen)"
+
+note "--- take a model from the app's own store"
+xy=$(tap "$OUT/02-model-screen.xml" '^Get$')
+[ -n "${xy:-}" ] || xy=$(tap "$OUT/02-model-screen.xml" '^Get$|^Download$|^تنزيل$')
+if [ -n "${xy:-}" ]; then note "tap Get at $xy"; adb shell input tap $xy; else note "no Get button on the model screen"; fi
+for i in $(seq 1 30); do
   sleep 5
   clear_dialogs
   dump model-$i
   t=$(texts model-$i)
-  case "$t" in *"In use"*|*"Installed"*|*"مثبّت"*|*"قيد الاستخدام"*) note "model ready at poll $i: $(echo "$t" | cut -c1-200)"; break;; esac
-  if [ "$i" = 24 ]; then note "model not ready; last texts: $(echo "$t" | cut -c1-300)"; fi
+  case "$t" in *"In use"*|*"مثبّت"*|*"قيد الاستخدام"*) note "model ready at poll $i: $(echo "$t" | cut -c1-200)"; break;; esac
+  if [ "$i" = 30 ]; then note "model not ready; last texts: $(echo "$t" | cut -c1-300)"; fi
 done
-shot 02-model; dump 02-model
-note "02 texts: $(texts 02-model)"
+shot 03-model-ready; dump 03-model-ready
+note "03 texts: $(texts 03-model-ready)"
+note "settings.cfg: $(adb shell cat /data/data/$PKG/files/settings.cfg 2>&1 | tr '\n' ' ' | cut -c1-400)"
 
 note "--- start the assist"
-adb shell am start -n "$PKG/com.aimbuddy.MainActivity" >/dev/null 2>&1
-sleep 8
+adb shell input keyevent KEYCODE_BACK; sleep 4
 clear_dialogs
-dump start
-xy=$(tap "$OUT/start.xml" '^Start$|^ابدأ$|ابدأ التصويب')
-if [ -n "${xy:-}" ]; then note "tap Start at $xy"; adb shell input tap $xy; else note "Start not found"; fi
-sleep 10
+dump 04-main
+xy=$(tap "$OUT/04-main.xml" '^Start$|^ابدأ$')
+if [ -n "${xy:-}" ]; then note "tap Start at $xy"; adb shell input tap $xy; else note "Start not found on the main screen"; fi
+sleep 12
 clear_dialogs
-shot 03-started; dump 03-started
-note "03 texts: $(texts 03-started)"
+shot 05-started; dump 05-started
+note "05 texts: $(texts 05-started)"
 adb shell dumpsys activity services "$PKG" > "$OUT/services.txt" 2>&1
 note "service: $(grep -i -m3 'ServiceRecord\|Assist' "$OUT/services.txt" | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
 
@@ -144,17 +151,17 @@ curl -sSL -o "$OUT/frame.jpg" "$TEST_IMG_URL" && ls -l "$OUT/frame.jpg" | tee -a
 adb push "$OUT/frame.jpg" /sdcard/Pictures/frame.jpg 2>&1 | tee -a "$OUT/timeline.txt"
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/frame.jpg >/dev/null 2>&1 || true
 adb shell am start -a android.intent.action.VIEW -d file:///sdcard/Pictures/frame.jpg -t image/jpeg 2>&1 | tee -a "$OUT/timeline.txt"
-sleep 8
+sleep 10
 clear_dialogs
-shot 04-frame; dump 04-frame
-note "04 texts: $(texts 04-frame)"
-note "04 windows: $(adb shell dumpsys window windows 2>/dev/null | grep -iE 'Window\{' | grep -iE 'gallery|photos|chrome|microsoft' | tr -d '\r' | tr '\n' '|' | cut -c1-200)"
+shot 06-frame; dump 06-frame
+note "06 texts: $(texts 06-frame)"
+note "06 windows: $(adb shell dumpsys window windows 2>/dev/null | grep -iE 'Window\{' | grep -iE 'photos|gallery|chrome' | tr -d '\r' | tr '\n' '|' | cut -c1-200)"
 
 note "--- the overlay over the frame"
 for i in 1 2 3 4 5 6; do
   sleep 4
   clear_dialogs
-  shot 05-overlay-$i
+  shot 07-overlay-$i
 done
 adb shell dumpsys window windows > "$OUT/windows-overlay.txt" 2>&1
 note "overlay windows: $(grep -i "$PKG" "$OUT/windows-overlay.txt" | grep -i 'Window{' | tr -d '\r' | tr '\n' '|' | cut -c1-600)"
