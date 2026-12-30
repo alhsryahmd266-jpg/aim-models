@@ -10,7 +10,7 @@ note() { echo "$1" | tee -a "$OUT/timeline.txt"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > "$OUT/$1.xml" 2>/dev/null; }
 texts() { grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text=//' | tr '\n' ' ' | cut -c1-500; }
-clear_anr() { python3 - "$1" "$2" <<'K2WP'
+clear_anr() { python3 - "$1" <<'K2WP'
 import re, sys, xml.etree.ElementTree as ET
 try:
     root = ET.parse(sys.argv[1]).getroot()
@@ -96,6 +96,15 @@ ls -l "$OUT/app.apk" | tee -a "$OUT/timeline.txt"
 adb install -r -g "$OUT/app.apk" 2>&1 | tee "$OUT/install.txt"
 note "pm path: $(adb shell pm path "$PKG" 2>&1 | tr -d '\r' | tr '\n' ' ')"
 adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow 2>&1 | tee -a "$OUT/timeline.txt"
+
+note "--- mark the first-run notice as seen, so it cannot cover the screen"
+adb shell am force-stop "$PKG" 2>/dev/null || true
+UID_APP=$(adb shell stat -c %u "/data/data/$PKG" 2>/dev/null | tr -d '\r')
+note "app uid: $UID_APP"
+adb shell "mkdir -p /data/data/$PKG/shared_prefs"
+adb shell "printf '%s' '<?xml version=\'1.0\' encoding=\'utf-8\' standalone=\'yes\' ?>\n<map>\n    <boolean name=\"oss_notice_shown\" value=\"true\" />\n</map>\n' > /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml"
+adb shell "chown $UID_APP:$UID_APP /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml 2>/dev/null; chmod 660 /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml"
+note "prefs: $(adb shell cat /data/data/$PKG/shared_prefs/aimbuddy_prefs.xml 2>&1 | tr '\n' ' ')"
 
 note "--- launch and clear the first-run dialog"
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
