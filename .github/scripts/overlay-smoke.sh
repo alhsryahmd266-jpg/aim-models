@@ -135,10 +135,25 @@ note "su binary: $(adb shell 'which su || ls /system/xbin/su /system/bin/su 2>/d
 note "su id: $(adb shell su -c id 2>&1 | tr -d '\r' | head -1)"
 
 note "--- launch"
-note "--- landscape before the app is launched: the shape it starts in, not the one it turns into"
-adb shell settings put system accelerometer_rotation 0 2>&1 | tee -a "$OUT/timeline.txt"
-adb shell settings put system user_rotation 1 2>&1 | tee -a "$OUT/timeline.txt"
-sleep 4
+note "--- rotation mode: ${ROTATE:-after}"
+case "${ROTATE:-after}" in
+  before)
+    note "landscape before the app is launched"
+    adb shell settings put system accelerometer_rotation 0 2>&1 | tee -a "$OUT/timeline.txt"
+    adb shell settings put system user_rotation 1 2>&1 | tee -a "$OUT/timeline.txt"
+    sleep 4 ;;
+  portrait)
+    note "portrait, and it stays portrait"
+    adb shell settings put system accelerometer_rotation 0 2>&1 | tee -a "$OUT/timeline.txt"
+    adb shell settings put system user_rotation 0 2>&1 | tee -a "$OUT/timeline.txt"
+    sleep 2 ;;
+  shape)
+    note "landscape, and a display shape the capture does not share"
+    adb shell settings put system accelerometer_rotation 0 2>&1 | tee -a "$OUT/timeline.txt"
+    adb shell settings put system user_rotation 1 2>&1 | tee -a "$OUT/timeline.txt"
+    adb shell wm size 2400x1080 2>&1 | tee -a "$OUT/timeline.txt"
+    sleep 3 ;;
+esac
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
 sleep 12
 clear_dialogs
@@ -236,8 +251,10 @@ adb shell dumpsys activity services "$PKG" > "$OUT/services.txt" 2>&1
 note "service: $(grep -i -m3 'ServiceRecord\|Assist' "$OUT/services.txt" | tr -d '\r' | tr '\n' '|' | cut -c1-300)"
 
 note "--- the screen on its side, so a still frame fills it"
-adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1
+if [ "${ROTATE:-after}" != "portrait" ]; then
+  adb shell settings put system accelerometer_rotation 0
+  adb shell settings put system user_rotation 1
+fi
 sleep 4
 note "size: $(adb shell wm size | tr -d '\r')"
 
