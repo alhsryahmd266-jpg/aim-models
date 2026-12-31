@@ -148,6 +148,14 @@ if [ -n "${xy:-}" ]; then
   shot 01b-settings
   dump 01b-settings
   note "01b texts: $(texts 01b-settings)"
+  note "--- scroll the settings screen, looking for the detection block"
+  for i in 1 2 3 4 5; do
+    adb shell input swipe 540 1800 540 700 250
+    sleep 1
+    shot "01c-settings-scroll$i"
+    dump "01c-settings-scroll$i"
+    note "scroll$i texts: $(texts 01c-settings-scroll$i)"
+  done
   adb shell input keyevent 4
   sleep 3
 else
