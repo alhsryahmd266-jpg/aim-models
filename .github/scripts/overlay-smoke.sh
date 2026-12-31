@@ -135,6 +135,10 @@ note "su binary: $(adb shell 'which su || ls /system/xbin/su /system/bin/su 2>/d
 note "su id: $(adb shell su -c id 2>&1 | tr -d '\r' | head -1)"
 
 note "--- launch"
+note "--- landscape before the app is launched: the shape it starts in, not the one it turns into"
+adb shell settings put system accelerometer_rotation 0 2>&1 | tee -a "$OUT/timeline.txt"
+adb shell settings put system user_rotation 1 2>&1 | tee -a "$OUT/timeline.txt"
+sleep 4
 adb shell am start -n "$PKG/com.aimbuddy.MainActivity" 2>&1 | tee -a "$OUT/timeline.txt"
 sleep 12
 clear_dialogs
