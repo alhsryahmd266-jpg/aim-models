@@ -14,6 +14,10 @@ on:
         description: Device language to set before launching, e.g. ar-EG
         required: false
         default: ''
+      rotate:
+        description: before | after | portrait | shape
+        required: false
+        default: after
       test_img_url:
         description: Still frame to put on the screen
         required: false
@@ -49,6 +53,7 @@ jobs:
           PKG: ${{ github.event.inputs.pkg }}
           TEST_IMG_URL: ${{ github.event.inputs.test_img_url }}
           LOCALE: ${{ github.event.inputs.locale }}
+          ROTATE: ${{ github.event.inputs.rotate }}
         with:
           api-level: 34
           target: google_apis
