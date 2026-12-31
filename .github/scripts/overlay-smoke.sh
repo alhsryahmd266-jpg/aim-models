@@ -122,6 +122,7 @@ showLabels=1
 showAimPoint=1
 showDetectionArea=1
 showAimReach=1
+showPerformance=1
 CFG
 adb shell "mkdir -p /data/data/$PKG/files"
 adb push "$OUT/settings.cfg" "/data/data/$PKG/files/settings.cfg" 2>&1 | tee -a "$OUT/timeline.txt"
